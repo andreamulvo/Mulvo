@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sticker WhatsApp con audio</title>
+<meta name="description" content="Trasforma un video o un link Instagram/TikTok in uno sticker WhatsApp con audio.">
+<style>
+  :root { --bg:#0f1512; --card:#18211c; --line:#2a372f; --text:#e9efe9; --muted:#9db0a3; --accent:#25d366; --err:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 18px 64px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  section { background: var(--card); border:1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+  h2 { font-size: 1.05rem; margin: 0 0 14px; }
+  h2 span { color: var(--accent); margin-right: 6px; }
+  .tabs { display:flex; gap:8px; margin-bottom:14px; }
+  .tabs button { flex:1; }
+  button, .btn { background: var(--line); color: var(--text); border: 0; border-radius: 10px; padding: 11px 16px; font: inherit; cursor: pointer; text-decoration:none; display:inline-block; text-align:center; }
+  button.on, .primary { background: var(--accent); color: #062611; font-weight: 600; }
+  button:disabled { opacity:.5; cursor: wait; }
+  input[type=url], input[type=number] { width:100%; padding: 11px 12px; border-radius:10px; border:1px solid var(--line); background:#0c110e; color:var(--text); font:inherit; }
+  .row { display:flex; gap:10px; align-items:center; }
+  .row > * { flex: 1; }
+  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 28px; text-align:center; color: var(--muted); cursor:pointer; }
+  .drop.over { border-color: var(--accent); color: var(--text); }
+  video { width:100%; max-height: 420px; background:#000; border-radius: 10px; }
+  label { display:block; font-size:.9rem; color: var(--muted); margin-bottom:4px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
+  .seg { display:flex; gap:6px; }
+  .seg button { flex:1; padding: 9px; }
+  .hint { color: var(--muted); font-size: .88rem; }
+  .err { color: var(--err); margin-top:10px; }
+  .out { display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+  .out .item { border:1px solid var(--line); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .checker { width:100%; aspect-ratio:1; border-radius:10px; overflow:hidden;
+    background: conic-gradient(#2b2b2b 25%, #3a3a3a 0 50%, #2b2b2b 0 75%, #3a3a3a 0) 0 0/24px 24px; }
+  .checker img, .checker video { width:100%; height:100%; object-fit:contain; display:block; border-radius:0; }
+  .tag { font-size:.75rem; padding:2px 8px; border-radius:99px; background:#203427; color:var(--accent); align-self:flex-start; }
+  ol { padding-left: 20px; margin: 8px 0 0; }
+  li { margin-bottom: 6px; }
+  .hidden { display:none !important; }
+  .spinner { display:inline-block; width:14px; height:14px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation: s 0.8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes s { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎬 → 🔊 Sticker WhatsApp</h1>
+  <p class="sub">Carica un video o incolla un link di Instagram / TikTok: ottieni lo sticker quadrato con l'audio, pronto per WhatsApp.</p>
+
+  <section id="step1">
+    <h2><span>1</span>Scegli il video</h2>
+    <div class="tabs">
+      <button id="tabFile" class="on">📁 Carica file</button>
+      <button id="tabLink">🔗 Link Instagram / TikTok</button>
+    </div>
+    <div id="paneFile">
+      <div class="drop" id="drop">Trascina qui un video oppure <u>clicca per sceglierlo</u><br><span class="hint">MP4, MOV, WebM… max 100 MB</span></div>
+      <input type="file" id="file" accept="video/*" class="hidden">
+    </div>
+    <div id="paneLink" class="hidden">
+      <div class="row">
+        <input type="url" id="url" placeholder="https://www.instagram.com/reel/…  oppure  https://www.tiktok.com/@…/video/…">
+        <button id="fetchBtn" class="primary" style="flex:0 0 auto">Scarica</button>
+      </div>
+      <p class="hint">Funziona con post pubblici, ma Instagram e TikTok a volte bloccano il download: in quel caso scarica il video e caricalo come file.<br>⚠️ Usa solo video tuoi o che hai il diritto di riutilizzare.</p>
+    </div>
+    <div class="err" id="err1"></div>
+  </section>
+
+  <section id="step2" class="hidden">
+    <h2><span>2</span>Scegli il pezzo da usare</h2>
+    <video id="player" controls playsinline></video>
+    <div class="grid">
+      <div>
+        <label>Inizio (secondi)</label>
+        <div class="row"><input type="number" id="start" min="0" step="0.1" value="0"><button id="nowBtn" title="Usa il punto attuale del player" style="flex:0 0 auto">⏱</button></div>
+      </div>
+      <div>
+        <label>Durata: <b id="durLabel">5</b> s</label>
+        <input type="range" id="dur" min="1" max="10" step="0.5" value="5" style="width:100%">
+        <div class="hint">Sticker sonori: WhatsApp potrebbe accettare solo i primi 5 s</div>
+      </div>
+      <div>
+        <label>Inquadratura</label>
+        <div class="seg"><button id="mFit" class="on">Intero</button><button id="mFill">Ritaglia</button></div>
+      </div>
+      <div id="bgBox">
+        <label>Sfondo bordi (versione MP4)</label>
+        <input type="color" id="bg" value="#ffffff" style="width:100%;height:42px;border:0;background:none">
+      </div>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button id="previewBtn">▶︎ Anteprima pezzo</button>
+      <button id="convertBtn" class="primary">Crea sticker</button>
+    </div>
+    <div class="err" id="err2"></div>
+  </section>
+
+  <section id="step3" class="hidden">
+    <h2><span>3</span>Il tuo sticker</h2>
+    <div class="out" id="out"></div>
+    <div style="margin-top:18px">
+      <b>Come metterlo su WhatsApp con l'audio</b>
+      <ol>
+        <li>Scarica <b>sticker-con-audio.mp4</b> sul telefono.</li>
+        <li>In una chat apri <b>😊 → Sticker → ➕ Crea</b> e scegli il video dalla galleria.</li>
+        <li>Nell'editor attiva l'audio del video (icona 🔊 / onda sonora) e salva: è uno sticker sonoro.</li>
+      </ol>
+      <p class="hint">Gli sticker sonori sono in distribuzione graduale (fine 2026): se non vedi ancora l'opzione audio, aggiorna WhatsApp. Nel frattempo puoi inviare <b>sticker.webp</b> (animato, muto — da WhatsApp Web/Desktop si invia direttamente come sticker) seguito da <b>audio.ogg</b>.</p>
+    </div>
+  </section>
+  <p class="hint" style="text-align:center">I video caricati restano sul server al massimo 1 ora e poi vengono cancellati.<br>Usa solo contenuti tuoi o che hai il diritto di riutilizzare. Servizio non affiliato a WhatsApp, Instagram o TikTok.</p>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let jobId = null, mode = 'fit', previewTimer = null;
+
+function setTab(file) {
+  $('tabFile').classList.toggle('on', file); $('tabLink').classList.toggle('on', !file);
+  $('paneFile').classList.toggle('hidden', !file); $('paneLink').classList.toggle('hidden', file);
+}
+$('tabFile').onclick = () => setTab(true);
+$('tabLink').onclick = () => setTab(false);
+
+function busy(btn, on, text) {
+  btn.disabled = on;
+  if (on) { btn.dataset.t = btn.textContent; btn.innerHTML = `<span class="spinner"></span>${text}`; }
+  else if (btn.dataset.t) btn.textContent = btn.dataset.t;
+}
+
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  const j = await r.json().catch(() => ({ error: 'Risposta non valida dal server.' }));
+  if (!r.ok) throw new Error(j.error || 'Errore');
+  return j;
+}
+
+function loaded(info) {
+  jobId = info.jobId;
+  $('player').src = `/api/source/${jobId}`;
+  $('step2').classList.remove('hidden');
+  $('step3').classList.add('hidden');
+  $('start').value = 0;
+  const d = Math.min(5, Math.max(1, Math.floor(info.duration * 2) / 2 || 5));
+  $('dur').value = d; $('durLabel').textContent = d;
+  $('err2').textContent = info.hasAudio ? '' : '⚠️ Questo video non ha traccia audio.';
+  $('step2').scrollIntoView({ behavior: 'smooth' });
+}
+
+// --- upload file ---
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) sendFile(e.dataTransfer.files[0]); };
+$('file').onchange = () => $('file').files[0] && sendFile($('file').files[0]);
+
+async function sendFile(f) {
+  $('err1').textContent = '';
+  drop.innerHTML = '<span class="spinner"></span>Caricamento…';
+  try {
+    const fd = new FormData(); fd.append('video', f);
+    loaded(await api('/api/upload', { method: 'POST', body: fd }));
+    drop.innerHTML = `✅ ${f.name}<br><span class="hint">Clicca per sceglierne un altro</span>`;
+  } catch (e) {
+    $('err1').textContent = e.message;
+    drop.innerHTML = 'Trascina qui un video oppure <u>clicca per sceglierlo</u>';
+  }
+}
+
+// --- link ---
+$('fetchBtn').onclick = async () => {
+  $('err1').textContent = '';
+  busy($('fetchBtn'), true, 'Scarico…');
+  try {
+    loaded(await api('/api/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: $('url').value }) }));
+  } catch (e) { $('err1').textContent = e.message; }
+  busy($('fetchBtn'), false);
+};
+$('url').onkeydown = (e) => { if (e.key === 'Enter') $('fetchBtn').click(); };
+
+// --- opzioni ---
+$('dur').oninput = () => $('durLabel').textContent = $('dur').value;
+$('nowBtn').onclick = () => $('start').value = $('player').currentTime.toFixed(1);
+$('mFit').onclick = () => { mode = 'fit'; $('mFit').classList.add('on'); $('mFill').classList.remove('on'); $('bgBox').classList.remove('hidden'); };
+$('mFill').onclick = () => { mode = 'fill'; $('mFill').classList.add('on'); $('mFit').classList.remove('on'); $('bgBox').classList.add('hidden'); };
+$('previewBtn').onclick = () => {
+  const p = $('player'), s = +$('start').value || 0, d = +$('dur').value;
+  clearTimeout(previewTimer);
+  p.currentTime = s; p.play();
+  previewTimer = setTimeout(() => p.pause(), d * 1000);
+};
+
+// --- conversione ---
+const kb = (b) => (b / 1024).toFixed(0) + ' KB';
+$('convertBtn').onclick = async () => {
+  $('err2').textContent = '';
+  busy($('convertBtn'), true, 'Creo lo sticker…');
+  try {
+    const r = await api('/api/convert', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jobId, start: +$('start').value || 0, duration: +$('dur').value, mode, bg: $('bg').value }) });
+    const o = r.outputs, base = `/api/file/${r.jobId}/`, t = Date.now();
+    let html = `
+      <div class="item">
+        <span class="tag">${r.hasAudio ? '🔊 Con audio' : '🔇 Senza audio'}</span>
+        <div class="checker"><video src="${base}${o.mp4.file}?t=${t}" controls loop playsinline></video></div>
+        <b>sticker-con-audio.mp4</b><span class="hint">512×512 · ${kb(o.mp4.size)} · da importare nell'editor sticker</span>
+        <a class="btn primary" href="${base}${o.mp4.file}?download=1">Scarica MP4</a>
+      </div>
+      <div class="item">
+        <span class="tag">Sticker animato</span>
+        <div class="checker"><img src="${base}${o.webp.file}?t=${t}" alt="anteprima sticker"></div>
+        <b>sticker.webp</b><span class="hint">512×512 · ${kb(o.webp.size)} ${o.webp.withinLimit ? '✅ entro 500 KB' : '⚠️ oltre 500 KB: accorcia la durata'}</span>
+        <a class="btn" href="${base}${o.webp.file}?download=1">Scarica WebP</a>
+      </div>`;
+    if (o.audio) html += `
+      <div class="item">
+        <span class="tag">Solo audio</span>
+        <audio src="${base}${o.audio.file}?t=${t}" controls style="width:100%"></audio>
+        <b>audio.ogg</b><span class="hint">Opus · ${kb(o.audio.size)}</span>
+        <a class="btn" href="${base}${o.audio.file}?download=1">Scarica audio</a>
+      </div>`;
+    $('out').innerHTML = html;
+    $('step3').classList.remove('hidden');
+    $('step3').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) { $('err2').textContent = e.message; }
+  busy($('convertBtn'), false);
+};
+</script>
+</body>
+</html>
